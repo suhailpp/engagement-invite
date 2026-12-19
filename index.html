@@ -29,19 +29,26 @@
   <div id="stage">
     <div id="loader"></div>
 
+    <!-- shown only if the 3D scene can't run: the invitation itself, never a blank page -->
     <section id="fallback" hidden>
-      <div class="fb-card">
-        <p id="fb-eyebrow" class="caps"></p>
-        <h1 id="fb-names"></h1>
-        <p id="fb-headline" class="caps"></p>
-        <p id="fb-date"></p>
-        <p id="fb-time"></p>
-        <p id="fb-venue"></p>
-      </div>
+      <img class="fb-art" src="art/invitation-front-hd.webp" alt="Suhail & Sumaiya are getting engaged, InshaAllah — 17.01.27 at CMA Mahal Banquet Hall, Fraser Town, Bengaluru" />
     </section>
   </div>
 
+  <script>
+    // Safety net: if the page's code can't load (e.g. a stale cached page after an update),
+    // reload once for a fresh copy; if that also fails, show the invitation image.
+    window.__bootFail = function () {
+      if (window.__booted) return;
+      try {
+        if (!sessionStorage.getItem('invite-reloaded')) { sessionStorage.setItem('invite-reloaded', '1'); location.reload(); return; }
+      } catch (e) {}
+      document.getElementById('fallback').hidden = false;
+      document.getElementById('loader').classList.add('done');
+    };
+    setTimeout(window.__bootFail, 12000);
+  </script>
   <script src="vendor/gsap.min.js"></script>
-  <script type="module" src="js/main.js"></script>
+  <script type="module" src="js/main.js" onerror="window.__bootFail()"></script>
 </body>
 </html>

@@ -26,5 +26,7 @@ for (const p of ['og-image.jpg', '.nojekyll', 'css', 'fonts', 'art', 'vendor/gsa
   cpSync(p, `dist/${p}`, { recursive: true });
 }
 writeFileSync('dist/index.html', readFileSync('index.html', 'utf8').replace('js/main.js', bundle));
+// also publish the bundle under the old fixed name, so a page cached before an update still works
+cpSync(`dist/${bundle}`, 'dist/js/main.js');
 for (const f of readdirSync('3d assets').filter((f) => f.endsWith('.min.glb'))) cpSync(`3d assets/${f}`, `dist/3d assets/${f}`);
 console.log('Built dist/');

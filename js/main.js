@@ -25,15 +25,11 @@ function webglOK() {
   try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; }
 }
 
+window.__booted = true; // the code loaded: the safety net in index.html can stand down
+try { sessionStorage.removeItem('invite-reloaded'); } catch {}
+
 function showFallback() {
-  const inv = CONFIG.invitation;
-  $('fb-eyebrow').textContent = inv.eyebrow;
-  $('fb-names').textContent = `${inv.name1} & ${inv.name2}`;
-  $('fb-headline').textContent = inv.headline;
-  $('fb-date').textContent = inv.dateLine;
-  $('fb-time').textContent = inv.timeLine;
-  $('fb-venue').textContent = `${inv.venue}, ${inv.city}`;
-  $('fallback').hidden = false;
+  $('fallback').hidden = false;   // the invitation image (see index.html)
   $('loader').classList.add('done');
 }
 
