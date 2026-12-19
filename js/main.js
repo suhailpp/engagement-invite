@@ -295,12 +295,14 @@ function start(renderer) {
   const ray = new THREE.Raycaster();
   ray.layers.enableAll();
   const ndc = new THREE.Vector2();
-  function hit(e, object) {
+  function hit(e, object) { return !!pick(e, object); }
+  function pick(e, object) {
     const r = canvas.getBoundingClientRect();
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
-    return ray.intersectObject(object, false).length > 0;
+    return ray.intersectObject(object, false)[0] || null;
   }
+  const venueUnder = (e) => { const h = pick(e, invitation.mesh); return h ? invitation.linkAt(h.uv) : null; };
   const tappable = () => state === 'ready' || state === 'intro';
 
   let down = null, dragging = false, misses = 0;
@@ -314,7 +316,7 @@ function start(renderer) {
       parallax.tx = ((e.clientX - r.left) / r.width) * 2 - 1;
       parallax.ty = ((e.clientY - r.top) / r.height) * 2 - 1;
       const over = (tappable() && (hit(e, gift.hitbox) || interactives.some((i) => hit(e, i.hitbox))))
-        || (state === 'open' && !hit(e, invitation.mesh));
+        || (state === 'open' && (!hit(e, invitation.mesh) || venueUnder(e)));
       canvas.style.cursor = over ? 'pointer' : '';
     }
     if (dragging && down) {
@@ -333,6 +335,8 @@ function start(renderer) {
     if (moved > 12 || !quick) return;
 
     if (state === 'open') {
+      const url = venueUnder(e);
+      if (url) { window.open(url, '_blank', 'noopener'); return; } // tap the venue → open the map
       if (!wasDragging && !hit(e, invitation.mesh)) closeBox();
       return;
     }

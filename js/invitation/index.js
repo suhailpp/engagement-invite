@@ -43,6 +43,11 @@ export function createInvitation(config) {
 
   // a finely divided sheet, so it can bend smoothly
   const W = CARD.width, H = CARD.height;
+  const link = config.invitation.venueLink;
+  const lines = [0, 1].map((i) => {
+    const u = link?.underlines?.[i];
+    return u ? new THREE.Vector3(u.x0, u.x1, 1 - u.y) : new THREE.Vector3(2, 2, 0); // uv.y counts from the bottom
+  });
   const geo = new THREE.PlaneGeometry(W, H, 16, 24);
   const rest = geo.attributes.position.array.slice();
 
@@ -50,6 +55,11 @@ export function createInvitation(config) {
     uniforms: {
       map: { value: front }, backMap: { value: back }, useBackMap: { value: back ? 1 : 0 },
       backColor: { value: new THREE.Color(art.paper || '#FFFFFF') }, uLight: { value: LIGHT_DIR },
+      // venue link underline (see config.invitation.venueLink)
+      uLinkColor: { value: new THREE.Color(link?.color || '#3D33D8') },
+      uLink: { value: 0 },
+      uLines: { value: lines },
+      uCard: { value: new THREE.Vector2(CARD.width, CARD.height) },
     },
     side: THREE.DoubleSide,
     vertexShader: /* glsl */`
@@ -57,10 +67,21 @@ export function createInvitation(config) {
       void main() { vUv = uv; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: /* glsl */`
       uniform sampler2D map; uniform sampler2D backMap; uniform float useBackMap; uniform vec3 backColor; uniform vec3 uLight;
+      uniform vec3 uLinkColor; uniform float uLink; uniform vec3 uLines[2]; uniform vec2 uCard;
       varying vec2 vUv; varying vec3 vN;
+      // dotted underline: round dots along a line at uv.y = l.z between x = l.x … l.y
+      float dots(vec3 l) {
+        if (vUv.x < l.x || vUv.x > l.y) return 0.0;
+        vec2 p = vec2(vUv.x * uCard.x, (vUv.y - l.z) * uCard.y);   // world units on the card
+        float spacing = 0.0085, r = 0.0016;
+        vec2 c = vec2(mod(p.x, spacing) - spacing * 0.5, p.y);
+        float d = length(c), aa = fwidth(d);
+        return 1.0 - smoothstep(r - aa, r + aa, d);
+      }
       void main() {
         vec3 col = gl_FrontFacing ? texture2D(map, vUv).rgb
                                   : (useBackMap > 0.5 ? texture2D(backMap, vec2(1.0 - vUv.x, vUv.y)).rgb : backColor);
+        if (gl_FrontFacing && uLink > 0.001) col = mix(col, uLinkColor, max(dots(uLines[0]), dots(uLines[1])) * uLink);
         // soft light across the curve of the paper
         vec3 n = normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0);
         col *= 0.9 + 0.1 * clamp(dot(n, uLight) * 0.5 + 0.5, 0.0, 1.0);
@@ -96,6 +117,10 @@ export function createInvitation(config) {
     spring('swayX', clamp(-vy * 0.05, -0.1, 0.1), dt);
     sway.rotation.set(S.swayX[0], 0, S.swayZ[0]);
 
+    // venue link: a soft blink — fades in and out, and is fully hidden part of the time
+    const blink = floating && link?.url ? Math.max(0, Math.sin(t * 2.0 - 1.2)) ** 1.5 * 0.85 : 0;
+    material.uniforms.uLink.value += (blink - material.uniforms.uLink.value) * Math.min(1, dt * 8);
+
     const bend = S.bend[0], twist = S.twist[0];
     const ripple = breathe * PAPER.ripple;
     const pos = geo.attributes.position.array;
@@ -110,5 +135,13 @@ export function createInvitation(config) {
     geo.computeVertexNormals();
   }
 
-  return { root, mesh, update };
+  /** Is this point on the card (uv from a raycast) inside the venue link? */
+  function linkAt(uv) {
+    const a = link?.tapArea;
+    if (!a || !link.url || !uv) return null;
+    const x = uv.x, y = 1 - uv.y;
+    return x >= a.x0 && x <= a.x1 && y >= a.y0 && y <= a.y1 ? link.url : null;
+  }
+
+  return { root, mesh, update, linkAt };
 }

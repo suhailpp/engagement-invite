@@ -9,6 +9,19 @@ export const CONFIG = {
     // The card itself shows the artwork below; these words are used for the
     // card's back and for the simple fallback card on very old phones.
     artwork: { front: 'art/invitation-front.webp', paper: '#F7F7F7' }, // back + edges match the card's paper
+
+    // Tappable venue on the card: a subtle blinking dotted underline under the venue lines.
+    // Paste your Google Maps share link into `url`. Positions are fractions of the artwork
+    // (x: 0 = left … 1 = right, y: 0 = top … 1 = bottom), measured from the current art.
+    venueLink: {
+      url: 'https://www.google.com/maps/search/?api=1&query=CMA+Mahal+Banquet+Hall+Fraser+Town+Bengaluru',
+      color: '#3D33D8',
+      underlines: [
+        { x0: 0.30, x1: 0.70, y: 0.752 },   // under "at CMA Mahal Banquet Hall,"
+        { x0: 0.33, x1: 0.67, y: 0.784 },   // under "Fraser Town, Bengaluru"
+      ],
+      tapArea: { x0: 0.26, x1: 0.74, y0: 0.71, y1: 0.80 },
+    },
     name1: 'Suhail',
     name2: 'Sumaiya',
     headline: 'are getting engaged, InshaAllah',
