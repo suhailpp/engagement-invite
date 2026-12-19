@@ -349,6 +349,7 @@ function start(renderer) {
   /* Loop                                                               */
   /* ---------------------------------------------------------------- */
   let last = 0;
+  const paperPrev = { y: card.position.y, ry: card.rotation.y };
   // Adaptive quality: after the reveal, watch real frame times for a few seconds.
   // If this phone is struggling (< ~40 fps), lower the render resolution a step —
   // up to twice. Fast phones never change; slow ones stay smooth instead of lagging.
@@ -393,6 +394,12 @@ function start(renderer) {
     }
 
     gift.update();
+    // let the paper respond to how the card is actually moving
+    if (card.visible && dt > 0) {
+      const vy = (card.position.y - paperPrev.y) / dt, spin = (card.rotation.y - paperPrev.ry) / dt;
+      invitation.update(dt, { vy, spin, floating });
+    }
+    paperPrev.y = card.position.y; paperPrev.ry = card.rotation.y;
     for (const update of animated) update(now);
     burst.update(now, dt);
     dust.update(now, dt);
