@@ -70,7 +70,7 @@ async function waitForFonts() {
 /* ------------------------------------------------------------------ */
 function start(renderer) {
   const lowEnd = (navigator.hardwareConcurrency || 8) <= 4;
-  const dpr = Math.min(window.devicePixelRatio || 1, lowEnd ? 1.5 : 2);
+  let dpr = Math.min(window.devicePixelRatio || 1, lowEnd ? 1.5 : 2);
   renderer.setPixelRatio(dpr);
   renderer.toneMapping = THREE.NoToneMapping; // flat print colours, exactly as in theme.js
   stage.prepend(renderer.domElement);
@@ -349,9 +349,33 @@ function start(renderer) {
   /* Loop                                                               */
   /* ---------------------------------------------------------------- */
   let last = 0;
+  // Adaptive quality: after the reveal, watch real frame times for a few seconds.
+  // If this phone is struggling (< ~40 fps), lower the render resolution a step —
+  // up to twice. Fast phones never change; slow ones stay smooth instead of lagging.
+  const quality = { samples: [], steps: 0, from: Infinity };
+  function adaptQuality(now, dt) {
+    if (quality.steps >= 2 || now < quality.from) return;
+    quality.samples.push(dt);
+    if (quality.samples.length < 90) return;
+    const sorted = [...quality.samples].sort((a, b) => a - b);
+    const typical = sorted[Math.floor(sorted.length * 0.5)];
+    quality.samples.length = 0;
+    if (typical > 1 / 40 && dpr > 1) {
+      dpr = Math.max(1, dpr * 0.75);
+      quality.steps++;
+      renderer.setPixelRatio(dpr);
+      resize();
+      quality.from = now + 1; // let it settle before measuring again
+    } else {
+      quality.steps = 2;      // running well: stop measuring
+    }
+  }
+
   renderer.setAnimationLoop(() => {
     const now = clock.getElapsedTime();
-    const dt = Math.min(0.05, now - last); last = now;
+    const rawDt = now - last;
+    const dt = Math.min(0.05, rawDt); last = now;
+    adaptQuality(now, rawDt);
     const k = 1 - Math.exp(-dt * 4);
 
     parallax.x += (parallax.tx - parallax.x) * k;
@@ -393,6 +417,7 @@ function start(renderer) {
     post.render(scene, camera, 1);   // focus/blur passes
     post.render(scene, camera, 0);   // normal pass
     card.visible = false;
+    quality.from = clock.getElapsedTime() + 0.5; // start measuring just after the reveal
     requestAnimationFrame(playIntro);
   })();
 }
