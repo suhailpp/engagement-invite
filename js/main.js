@@ -70,8 +70,12 @@ async function waitForFonts() {
 /* ------------------------------------------------------------------ */
 function start(renderer) {
   const lowEnd = (navigator.hardwareConcurrency || 8) <= 4;
-  let dpr = Math.min(window.devicePixelRatio || 1, lowEnd ? 1.5 : 2);
-  renderer.setPixelRatio(dpr);
+  // The screen itself is always drawn at the device's full resolution (up to 3×), so
+  // the invitation card stays razor sharp on phones. The room behind it uses `dpr`,
+  // which can be lowered for speed (and is blurred anyway while the card is open).
+  const screenDpr = Math.min(window.devicePixelRatio || 1, 3);
+  let dpr = Math.min(screenDpr, lowEnd ? 1.5 : 2);
+  renderer.setPixelRatio(screenDpr);
   renderer.toneMapping = THREE.NoToneMapping; // flat print colours, exactly as in theme.js
   stage.prepend(renderer.domElement);
   const canvas = renderer.domElement;
@@ -173,7 +177,7 @@ function start(renderer) {
     camera.fov = camera.aspect < 1 ? 34 : 28;
     camera.updateProjectionMatrix();
     ink.setViewport(width, height);
-    post.setSize(width, height, dpr);
+    post.setSize(width, height, dpr, screenDpr);
   }
   new ResizeObserver(resize).observe(stage);
   resize();
@@ -362,9 +366,8 @@ function start(renderer) {
     const typical = sorted[Math.floor(sorted.length * 0.5)];
     quality.samples.length = 0;
     if (typical > 1 / 40 && dpr > 1) {
-      dpr = Math.max(1, dpr * 0.75);
+      dpr = Math.max(1, dpr * 0.75);   // only the room gets softer — the card stays sharp
       quality.steps++;
-      renderer.setPixelRatio(dpr);
       resize();
       quality.from = now + 1; // let it settle before measuring again
     } else {

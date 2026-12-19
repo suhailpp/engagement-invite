@@ -56,13 +56,15 @@ export function createPost(renderer) {
   const quadScene = new THREE.Scene();
   quadScene.add(quad);
   const quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  let px = new THREE.Vector2(1, 1), dprNow = 1;
+  let px = new THREE.Vector2(1, 1), dprNow = 1, direct = true;
 
   const pass = (material, target) => { quad.material = material; renderer.setRenderTarget(target); renderer.render(quadScene, quadCam); };
 
   return {
-    setSize(w, h, dpr) {
+    /** sceneDpr: resolution for the room (adaptive). canvasDpr: the screen's own (card is drawn at this). */
+    setSize(w, h, dpr, canvasDpr = dpr) {
       dprNow = dpr;
+      direct = dpr >= canvasDpr - 0.01;
       const W = Math.round(w * dpr), H = Math.round(h * dpr);
       sceneRT.setSize(W, H);
       halfA.setSize(Math.ceil(W / 2), Math.ceil(H / 2));
@@ -73,8 +75,16 @@ export function createPost(renderer) {
     render(scene, camera, amount) {
       camera.layers.enable(FOCUS_LAYER);
       if (amount < 0.001) {
-        renderer.setRenderTarget(null);
+        if (direct) {                       // room at full screen resolution: draw straight to screen
+          renderer.setRenderTarget(null);
+          renderer.render(scene, camera);
+          return;
+        }
+        // room at a lower (adaptive) resolution, scaled up to the screen
+        renderer.setRenderTarget(sceneRT);
         renderer.render(scene, camera);
+        composite.uniforms.uAmount.value = 0;
+        pass(composite, null);
         return;
       }
       // 1) room without the focused objects
