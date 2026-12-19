@@ -182,19 +182,31 @@ function start(renderer) {
   new ResizeObserver(resize).observe(stage);
   resize();
 
+  // Pinch / wheel zoom and pan, on top of the scripted camera (1 = no zoom).
+  const zoom = { z: 1, tz: 1, px: 0, py: 0, tpx: 0, tpy: 0, visW: 1, visH: 1 };
+  const MAX_ZOOM = 4;
+  function resetZoom() { zoom.tz = 1; zoom.tpx = 0; zoom.tpy = 0; }
+  if (params.has('zoom')) zoom.tz = zoom.z = parseFloat(params.get('zoom')) || 1; // debug: start zoomed
+
   function updateCamera(now) {
     const tanH = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-    const fitH = cam.fitH * (camera.aspect > 1 ? 1.18 : 1); // wide screens: a little more headroom
-    const d = Math.max(fitH / 2 / tanH, cam.fitW / 2 / (tanH * camera.aspect));
+    const fitH = cam.fitH * (camera.aspect > 1 ? 1.18 : 1) / zoom.z; // wide screens: a little more headroom
+    const fitW = cam.fitW / zoom.z;
+    const d = Math.max(fitH / 2 / tanH, fitW / 2 / (tanH * camera.aspect));
+    zoom.visH = 2 * d * tanH; zoom.visW = zoom.visH * camera.aspect;
     const drift = reduced ? 0 : 1;
     const az = cam.az + Math.sin(now * 0.23) * 0.02 * drift + parallax.x * 0.04;
     const el = cam.el + Math.sin(now * 0.31) * 0.01 * drift - parallax.y * 0.025;
+    // pan along the screen's own right / up directions
+    const rx = Math.cos(az), rz = -Math.sin(az);
+    const ux = -Math.sin(el) * Math.sin(az), uy = Math.cos(el), uz = -Math.sin(el) * Math.cos(az);
+    const tx = cam.tx + rx * zoom.px + ux * zoom.py, ty = cam.ty + uy * zoom.py, tz = cam.tz + rz * zoom.px + uz * zoom.py;
     camera.position.set(
-      cam.tx + d * Math.cos(el) * Math.sin(az),
-      cam.ty + d * Math.sin(el),
-      cam.tz + d * Math.cos(el) * Math.cos(az),
+      tx + d * Math.cos(el) * Math.sin(az),
+      ty + d * Math.sin(el),
+      tz + d * Math.cos(el) * Math.cos(az),
     );
-    camera.lookAt(cam.tx, cam.ty, cam.tz);
+    camera.lookAt(tx, ty, tz);
   }
 
   /* ---------------------------------------------------------------- */
@@ -207,8 +219,29 @@ function start(renderer) {
   const tilt = { x: 0, y: 0, tx: 0, ty: 0 };
   const CARD = { y: 1.62, rx: -0.12, ry: AZ + Math.PI * 2 };
 
+  // HD invitation art: downloaded in the background once the scene is showing, and
+  // uploaded to the GPU while the camera holds still on the message (no visible hitch).
+  const hd = { tex: null, uploaded: false };
+  const hdUrl = CONFIG.invitation.artwork?.frontHD;
+  function uploadHD() {
+    if (!hd.tex || hd.uploaded) return;
+    hd.uploaded = true;
+    renderer.initTexture(hd.tex);
+    invitation.setFront(hd.tex);
+  }
+  function loadHD() {
+    if (!hdUrl) return;
+    new THREE.TextureLoader().loadAsync(hdUrl).then((t) => {
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = 8;
+      hd.tex = t;
+      if (state !== 'intro') uploadHD();      // intro already done: upload right away
+    }).catch(() => {});
+  }
+
   // 1) Intro — a gentle settle: from slightly above and to the side, down into the room.
   function playIntro() {
+    loadHD();
     $('loader').classList.add('done');
     introTl = gsap.timeline({
       onComplete: () => {
@@ -220,6 +253,7 @@ function start(renderer) {
     });
     introTl
       .to(cam, { ...POSE.message, duration: 2.6, ease: 'power2.inOut' }, 0.3)   // zoom into the message
+      .call(uploadHD, null, 3.2)                                              // camera is still: upload HD art now
       .to(cam, { ...POSE.room, duration: 2.8, ease: 'power2.inOut' }, '+=1.6'); // hold, then pull back to the room
     if (reduced) introTl.timeScale(2.5);
     if (params.has('intro')) { $('loader').style.display = 'none'; introTl.pause(); introTl.seek(parseFloat(params.get('intro'))); }
@@ -240,6 +274,8 @@ function start(renderer) {
   function openBox() {
     if (state !== 'ready' && state !== 'intro') return;
     state = 'opening';
+    resetZoom();
+    uploadHD();
     if (navigator.vibrate) { try { navigator.vibrate(12); } catch {} }
     introTl?.kill();
     teaseTl?.kill();
@@ -281,6 +317,7 @@ function start(renderer) {
   function closeBox() {
     if (state !== 'open' || !openTl) return;
     state = 'closing';
+    resetZoom();
     floating = false;
     gsap.to(card.position, { y: CARD.y, duration: 0.35, ease: 'power2.out' });
     gsap.to(card.rotation, {
@@ -306,12 +343,63 @@ function start(renderer) {
   const tappable = () => state === 'ready' || state === 'intro';
 
   let down = null, dragging = false, misses = 0;
+  const pointers = new Map();          // active touches / mouse, for pinch + pan
+  let pinch = null, gestured = false, lastTap = 0;
+  const zoomed = () => zoom.tz > 1.03;
+  const worldPerPx = () => zoom.visH / height;
+  const midAndDist = () => {
+    const [a, b] = [...pointers.values()];
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) };
+  };
+  // zoom toward a screen point, keeping that point under the finger / cursor
+  function zoomAt(factor, sx, sy) {
+    const nz = THREE.MathUtils.clamp(zoom.tz * factor, 1, MAX_ZOOM);
+    const r = canvas.getBoundingClientRect();
+    const ox = sx - r.left - width / 2, oy = sy - r.top - height / 2;
+    const k = (1 / zoom.tz - 1 / nz) * zoom.tz;   // fraction of the offset the view moves toward
+    zoom.tpx += ox * worldPerPx() * k;
+    zoom.tpy -= oy * worldPerPx() * k;
+    zoom.tz = nz;
+    if (nz <= 1.001) { zoom.tpx = 0; zoom.tpy = 0; }
+  }
+
   canvas.addEventListener('pointerdown', (e) => {
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    canvas.setPointerCapture?.(e.pointerId);
+    if (pointers.size === 2) {           // second finger: start pinching
+      pinch = midAndDist(); gestured = true; release(); down = null;
+      return;
+    }
+    if (pointers.size > 2) return;
+    gestured = false;
     down = { x: e.clientX, y: e.clientY, t: performance.now() };
-    if (state === 'open' && hit(e, invitation.mesh)) { dragging = true; canvas.setPointerCapture?.(e.pointerId); }
+    if (state === 'open' && !zoomed() && hit(e, invitation.mesh)) dragging = true;
   });
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY);
+  }, { passive: false });
   canvas.addEventListener('pointermove', (e) => {
     const r = canvas.getBoundingClientRect();
+    const p = pointers.get(e.pointerId);
+    if (p) {
+      const dx = e.clientX - p.x, dy = e.clientY - p.y;
+      p.x = e.clientX; p.y = e.clientY;
+      if (pointers.size >= 2 && pinch) {        // pinch: zoom around the fingers, and pan with them
+        const now = midAndDist();
+        zoomAt(now.d / Math.max(1, pinch.d), now.x, now.y);
+        zoom.tpx -= (now.x - pinch.x) * worldPerPx();
+        zoom.tpy += (now.y - pinch.y) * worldPerPx();
+        pinch = now;
+        return;
+      }
+      if (zoomed() && down && !dragging) {      // zoomed in: one finger pans
+        if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) gestured = true;
+        zoom.tpx -= dx * worldPerPx();
+        zoom.tpy += dy * worldPerPx();
+        return;
+      }
+    }
     if (e.pointerType === 'mouse') {
       parallax.tx = ((e.clientX - r.left) / r.width) * 2 - 1;
       parallax.ty = ((e.clientY - r.top) / r.height) * 2 - 1;
@@ -326,18 +414,25 @@ function start(renderer) {
   });
   const release = () => { dragging = false; tilt.tx = 0; tilt.ty = 0; };
   canvas.addEventListener('pointerup', (e) => {
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2) pinch = null;
     const wasDragging = dragging;
     release();
-    if (!down) return;
+    if (!down || gestured) { down = null; return; }   // pinches and pans are not taps
     const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
     const quick = performance.now() - down.t < 700;
     down = null;
     if (moved > 12 || !quick) return;
 
+    // double-tap: back to the normal view
+    const nowT = performance.now();
+    if (nowT - lastTap < 320 && zoomed()) { resetZoom(); lastTap = 0; return; }
+    lastTap = nowT;
+
     if (state === 'open') {
       const url = venueUnder(e);
       if (url) { window.open(url, '_blank', 'noopener'); return; } // tap the venue → open the map
-      if (!wasDragging && !hit(e, invitation.mesh)) closeBox();
+      if (!wasDragging && !zoomed() && !hit(e, invitation.mesh)) closeBox(); // while zoomed, taps don't close
       return;
     }
     if (!tappable()) return;
@@ -346,7 +441,7 @@ function start(renderer) {
     if (prop) { prop.onTap(); return; }
     if (++misses >= 2 && state === 'ready') { misses = 0; teaseTl?.restart(true); }
   });
-  canvas.addEventListener('pointercancel', () => { release(); down = null; });
+  canvas.addEventListener('pointercancel', (e) => { pointers.delete(e.pointerId); pinch = null; release(); down = null; });
   canvas.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') { parallax.tx = 0; parallax.ty = 0; } });
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' || e.key === ' ') state === 'open' ? closeBox() : openBox();
@@ -385,6 +480,15 @@ function start(renderer) {
     const dt = Math.min(0.05, rawDt); last = now;
     adaptQuality(now, rawDt);
     const k = 1 - Math.exp(-dt * 4);
+
+    // ease zoom + pan toward their targets; keep the pan inside the picture
+    const kz = 1 - Math.exp(-dt * 12);
+    zoom.z += (zoom.tz - zoom.z) * kz;
+    const limX = (zoom.visW * (zoom.tz - 1)) / 2, limY = (zoom.visH * (zoom.tz - 1)) / 2;
+    zoom.tpx = THREE.MathUtils.clamp(zoom.tpx, -limX, limX);
+    zoom.tpy = THREE.MathUtils.clamp(zoom.tpy, -limY, limY);
+    zoom.px += (zoom.tpx - zoom.px) * kz;
+    zoom.py += (zoom.tpy - zoom.py) * kz;
 
     parallax.x += (parallax.tx - parallax.x) * k;
     parallax.y += (parallax.ty - parallax.y) * k;

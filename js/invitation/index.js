@@ -79,7 +79,8 @@ export function createInvitation(config) {
         return 1.0 - smoothstep(r - aa, r + aa, d);
       }
       void main() {
-        vec3 col = gl_FrontFacing ? texture2D(map, vUv).rgb
+        // slight negative LOD bias: keeps fine text and lines crisp when the art is scaled down
+        vec3 col = gl_FrontFacing ? texture2D(map, vUv, -0.6).rgb
                                   : (useBackMap > 0.5 ? texture2D(backMap, vec2(1.0 - vUv.x, vUv.y)).rgb : backColor);
         if (gl_FrontFacing && uLink > 0.001) col = mix(col, uLinkColor, max(dots(uLines[0]), dots(uLines[1])) * uLink);
         // soft light across the curve of the paper
@@ -143,5 +144,11 @@ export function createInvitation(config) {
     return x >= a.x0 && x <= a.x1 && y >= a.y0 && y <= a.y1 ? link.url : null;
   }
 
-  return { root, mesh, update, linkAt };
+  /** Swap in a sharper version of the front artwork (loaded after the scene appears). */
+  function setFront(tex) {
+    tex.anisotropy = 8;
+    material.uniforms.map.value = tex;
+  }
+
+  return { root, mesh, update, linkAt, setFront };
 }

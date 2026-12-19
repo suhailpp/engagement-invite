@@ -8,7 +8,8 @@ export const CONFIG = {
     eyebrow: 'Together with their families',
     // The card itself shows the artwork below; these words are used for the
     // card's back and for the simple fallback card on very old phones.
-    artwork: { front: 'art/invitation-front.webp', paper: '#F7F7F7' }, // back + edges match the card's paper
+    // front: quick-loading version · frontHD: full-detail version, swapped in after the scene appears
+    artwork: { front: 'art/invitation-front.webp', frontHD: 'art/invitation-front-hd.webp', paper: '#F7F7F7' },
 
     // Tappable venue on the card: a subtle blinking dotted underline under the venue lines.
     // Paste your Google Maps share link into `url`. Positions are fractions of the artwork
