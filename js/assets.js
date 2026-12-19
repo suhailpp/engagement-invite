@@ -3,6 +3,7 @@
 //  while the loader screen shows, so nothing pops in later.
 //  Add a model: give it a key here, then use getModel(key) in a prop.
 // ─────────────────────────────────────────────────────────────
+import * as THREE from '../vendor/three.module.min.js';
 import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from '../vendor/libs/meshopt_decoder.module.js';
 
@@ -27,6 +28,17 @@ export async function preloadModels(timeoutMs = 15000) {
       .catch((e) => console.warn(`[assets] could not load ${url}`, e)));
   await Promise.race([Promise.allSettled(jobs), new Promise((r) => setTimeout(r, timeoutMs))]);
 }
+
+// Images used as textures, preloaded alongside the models so they're ready
+// (and decoded) before the scene is shown.
+const images = {};
+export async function preloadImages(urls, timeoutMs = 15000) {
+  const loader = new THREE.TextureLoader();
+  const jobs = urls.map((url) => loader.loadAsync(url).then((t) => { t.colorSpace = THREE.SRGBColorSpace; images[url] = t; })
+    .catch((e) => console.warn(`[assets] could not load ${url}`, e)));
+  await Promise.race([Promise.allSettled(jobs), new Promise((r) => setTimeout(r, timeoutMs))]);
+}
+export const getImage = (url) => images[url] || null;
 
 /** The loaded glTF for a key, or null if it failed / isn't loaded. */
 export const getModel = (key) => loaded[key] || null;

@@ -4,3 +4,4 @@ node_modules/
 Assets/
 3d assets/*.glb
 !3d assets/*.min.glb
+dist/

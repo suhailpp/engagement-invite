@@ -39,7 +39,10 @@ Set `group.userData.interactive = { hitbox, onTap() { … } }` in the prop (see 
 3. Place it in `js/layout.js`: `{ prop: 'myThing', at: [x, z], rot: 0 }`.
 
 ## Deploy
-Upload the folder as-is to any static host (Netlify, Vercel, Cloudflare Pages, GitHub Pages).
+Live: https://suhailpp.github.io/engagement-invite/
+Every push to `main` runs `.github/workflows/deploy.yml`: `npm run build` bundles and minifies the
+JavaScript into one file and copies only what the site needs into `dist/`, which GitHub Pages serves.
+Check the production build locally with `npm run preview` (http://localhost:5173).
 
 ## 3D models
 Models live in `3d assets/` and are registered in `js/assets.js` (preloaded behind the loader screen).

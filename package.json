@@ -4,12 +4,15 @@
   "type": "module",
   "scripts": {
     "models": "node tools/compress-models.mjs",
-    "serve": "python3 tools/serve.py"
+    "serve": "python3 tools/serve.py",
+    "build": "node tools/build.mjs",
+    "preview": "npm run build && cd dist && python3 ../tools/serve.py"
   },
   "devDependencies": {
     "@gltf-transform/core": "^4.5.1",
     "@gltf-transform/extensions": "^4.5.1",
     "@gltf-transform/functions": "^4.5.1",
+    "esbuild": "^0.28.2",
     "meshoptimizer": "^0.22.0",
     "sharp": "^0.35.6"
   }

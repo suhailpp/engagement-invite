@@ -3,6 +3,7 @@
 // replace a function body with:  return loadTexture('art/invitation.png')
 import * as THREE from '../vendor/three.module.min.js';
 import { THEME } from './theme.js';
+import { getImage } from './assets.js';
 
 export const SERIF = '"Instrument Serif", Georgia, serif';
 export const SANS = '"Inter Tight", "Helvetica Neue", Arial, sans-serif';
@@ -19,6 +20,8 @@ export function toTex(c) {
   return t;
 }
 export function loadTexture(url) {
+  const cached = getImage(url); // preloaded in js/assets.js
+  if (cached) return cached;
   const t = new THREE.TextureLoader().load(url);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;

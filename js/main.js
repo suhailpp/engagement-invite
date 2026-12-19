@@ -8,7 +8,7 @@ import * as Props from './props/index.js';
 import { createInvitation } from './invitation/index.js';
 import { makeBurst, makeDust } from './effects.js';
 import { createPost, FOCUS_LAYER } from './post.js';
-import { preloadModels } from './assets.js';
+import { preloadModels, preloadImages } from './assets.js';
 
 const gsap = window.gsap;
 const $ = (id) => document.getElementById(id);
@@ -39,14 +39,18 @@ function showFallback() {
 
 async function waitForFonts() {
   if (!document.fonts) return;
-  const loads = ['400 30px "Gloria Hallelujah"', '400 30px "Homemade Apple"', '400 80px "Instrument Serif"', 'italic 400 80px "Instrument Serif"', '600 30px "Inter Tight"', '400 30px "Inter Tight"']
+  const loads = ['400 30px "Gloria Hallelujah"', '400 80px "Instrument Serif"', 'italic 400 80px "Instrument Serif"', '600 30px "Inter Tight"', '400 30px "Inter Tight"']
     .map((f) => document.fonts.load(f));
   await Promise.race([Promise.allSettled(loads), new Promise((r) => setTimeout(r, 3000))]);
 }
 
 (async function boot() {
   if (!webglOK() || !gsap) return showFallback();
-  await Promise.all([waitForFonts(), preloadModels()]);
+  const art = CONFIG.invitation.artwork || {};
+  await Promise.all([
+    waitForFonts(), preloadModels(),
+    preloadImages(['art/window-view.jpg', art.front, art.back].filter(Boolean)),
+  ]);
   let renderer;
   try {
     renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -373,7 +377,22 @@ function start(renderer) {
     post.render(scene, camera, view.focus);
   });
 
-  updateCamera(0);
-  post.render(scene, camera, 0);
-  requestAnimationFrame(playIntro);
+  // Warm-up, still behind the loading screen: compile every shader, upload every
+  // texture and render each effect once — so nothing stutters the first time it
+  // appears (the room, the card, the focus blur).
+  (async () => {
+    updateCamera(0);
+    card.visible = true;
+    try { await renderer.compileAsync(scene, camera); } catch { renderer.compile(scene, camera); }
+    scene.traverse((o) => {
+      const mats = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+      for (const m of mats) for (const v of Object.values(m.uniforms || {})) if (v && v.value && v.value.isTexture) renderer.initTexture(v.value);
+      for (const m of mats) if (m.map) renderer.initTexture(m.map);
+    });
+    shadows.render(renderer, scene);
+    post.render(scene, camera, 1);   // focus/blur passes
+    post.render(scene, camera, 0);   // normal pass
+    card.visible = false;
+    requestAnimationFrame(playIntro);
+  })();
 }

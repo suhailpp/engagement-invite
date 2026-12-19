@@ -4,7 +4,7 @@
 //  • removes textures/images — the ink style redraws every surface, so logos,
 //    printed text and photos on the model are dropped (and so is their weight)
 //  • keeps node names, hierarchy and animations (the box lid needs them)
-//  • simplifies dense meshes and applies meshopt compression
+//  • simplifies dense meshes, drops normals (recomputed in the browser), meshopt compression
 //
 // Usage:  npm run models            ·  keep more detail:  RATIO=0.6 npm run models
 import { readdirSync } from 'node:fs';
@@ -36,10 +36,17 @@ for (const file of readdirSync(DIR).filter((f) => f.endsWith('.glb') && !f.endsW
   }
 
   await doc.transform(prune(), dedup(), weld(), resample());
-  // simplify only the really dense parts (e.g. foliage); solid shapes like pots keep
-  // full detail, because simplifying them can open small holes in the surface
+  // Simplify dense parts. Foliage can take it hard; solid shapes (pots) only gently,
+  // because aggressive simplification opens small holes in their surface.
   for (const mesh of root.listMeshes()) for (const prim of mesh.listPrimitives()) {
-    if (prim.getAttribute('POSITION').getCount() > 30000) simplifyPrimitive(prim, { simplifier: MeshoptSimplifier, ratio: RATIO, error: 0.002 });
+    const count = prim.getAttribute('POSITION').getCount();
+    if (/pot/i.test(mesh.getName())) {
+      if (count > 8000) simplifyPrimitive(prim, { simplifier: MeshoptSimplifier, ratio: 0.5, error: 0.0004 });
+    } else if (count > 12000) {
+      simplifyPrimitive(prim, { simplifier: MeshoptSimplifier, ratio: RATIO, error: 0.002 });
+    }
+    // the site recomputes normals where it needs them, so don't ship them
+    prim.setAttribute('NORMAL', null);
   }
   await doc.transform(quantize(), meshopt({ encoder: MeshoptEncoder, level: 'medium' }), prune());
   await io.write(out, doc);
