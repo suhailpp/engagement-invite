@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#F6F1DD" />
+  <title>You’re invited</title>
+  <meta name="description" content="Something is waiting for you." />
+  <!-- Link preview (WhatsApp / iMessage / Instagram). Replace og-image.jpg with a 1200×630 image. -->
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="You’re invited" />
+  <meta property="og:description" content="Something is waiting for you." />
+  <meta property="og:image" content="og-image.jpg" />
+
+  <!-- 3D model credits (CC-BY-4.0, Sketchfab): "simple pot and plant" by YouniqueĪdeaStudio · "Nike Shoe Box" by samplemem (logos removed) · "Rose" by victorberdugo1 -->
+  <link rel="preload" href="fonts/InstrumentSerif.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="fonts/InterTight.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="fonts/GloriaHallelujah.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="css/fonts.css" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="stage">
+    <div id="loader"></div>
+
+    <section id="fallback" hidden>
+      <div class="fb-card">
+        <p id="fb-eyebrow" class="caps"></p>
+        <h1 id="fb-names"></h1>
+        <p id="fb-headline" class="caps"></p>
+        <p id="fb-date"></p>
+        <p id="fb-time"></p>
+        <p id="fb-venue"></p>
+      </div>
+    </section>
+  </div>
+
+  <script src="vendor/gsap.min.js"></script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

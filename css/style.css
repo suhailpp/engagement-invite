@@ -1,0 +1,115 @@
+/* Colours come from js/theme.js (written into these CSS variables at load). */
+:root {
+  --paper: #F6F1DD;
+  --wall: #F3EDD7;
+  --blush: #E5BDAF;
+  --ink: #C9381F;
+  --deep: #8C1D10;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  height: 100%;
+  overflow: hidden;
+  background: var(--paper);
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  display: grid;
+  place-items: center;
+  font-family: "Inter Tight", "Helvetica Neue", Arial, sans-serif;
+  color: var(--deep);
+}
+
+#stage {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--paper);
+  isolation: isolate;
+}
+
+#stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  outline: none;
+}
+
+/* Desktop: the experience sits in a phone-shaped frame.
+   Replace this block with the final border design. */
+@media (min-width: 768px) and (min-aspect-ratio: 1/1) {
+  body { background: var(--wall); }
+  #stage {
+    width: min(440px, calc(92vh * 9 / 19.5));
+    height: 92vh;
+    border-radius: 36px;
+    border: 2px solid var(--ink);
+    box-shadow: 14px 14px 0 0 var(--blush);
+  }
+}
+
+#loader {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  background: var(--paper);
+  transition: opacity 0.9s ease, visibility 0.9s;
+}
+#loader span {
+  font-family: "Instrument Serif", Georgia, serif;
+  font-style: italic;
+  font-size: 24px;
+  color: var(--ink);
+  animation: breathe 1.6s ease-in-out infinite;
+}
+#loader.done { opacity: 0; visibility: hidden; }
+@keyframes breathe { 50% { opacity: 0.35; } }
+
+#fallback {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--paper);
+}
+#fallback[hidden] { display: none; }
+.fb-card {
+  width: min(100%, 360px);
+  aspect-ratio: 0.714;
+  background: var(--paper);
+  border: 3px solid var(--ink);
+  outline: 1px solid var(--ink);
+  outline-offset: -12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  text-align: center;
+  padding: 32px;
+  box-shadow: 12px 12px 0 var(--blush);
+  color: var(--ink);
+  animation: float 5s ease-in-out infinite;
+}
+.fb-card h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 54px; color: var(--deep); }
+.fb-card .caps { text-transform: uppercase; letter-spacing: 0.2em; font-weight: 600; font-size: 12px; }
+@keyframes float { 50% { transform: translateY(-8px) rotate(0.6deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  #loader span, .fb-card { animation: none; }
+}

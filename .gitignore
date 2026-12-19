@@ -1,0 +1,6 @@
+node_modules/
+.DS_Store
+# large source files — the site only needs the compressed versions
+Assets/
+3d assets/*.glb
+!3d assets/*.min.glb
