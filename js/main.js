@@ -176,7 +176,8 @@ function start(renderer) {
 
   function updateCamera(now) {
     const tanH = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-    const d = Math.max(cam.fitH / 2 / tanH, cam.fitW / 2 / (tanH * camera.aspect));
+    const fitH = cam.fitH * (camera.aspect > 1 ? 1.18 : 1); // wide screens: a little more headroom
+    const d = Math.max(fitH / 2 / tanH, cam.fitW / 2 / (tanH * camera.aspect));
     const drift = reduced ? 0 : 1;
     const az = cam.az + Math.sin(now * 0.23) * 0.02 * drift + parallax.x * 0.04;
     const el = cam.el + Math.sin(now * 0.31) * 0.01 * drift - parallax.y * 0.025;
