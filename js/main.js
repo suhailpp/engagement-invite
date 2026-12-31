@@ -324,11 +324,18 @@ function start(renderer) {
     showClose(false);
     resetZoom();
     floating = false;
-    gsap.to(card.position, { y: CARD.y, duration: 0.35, ease: 'power2.out' });
+    // Reverse from where the visible motion ends (the timeline's tail is only the slow
+    // dust fade, which would otherwise be a second of nothing happening).
+    const MOTION_END = 2.8;
+    gsap.to(card.position, { y: CARD.y, duration: 0.15, ease: 'power2.out' });
     gsap.to(card.rotation, {
-      x: CARD.rx, y: CARD.ry, z: 0, duration: 0.35, ease: 'power2.out',
-      onComplete: () => { openTl.timeScale(reduced ? 2.4 : 1.5).reverse(); },
+      x: CARD.rx, y: CARD.ry, z: 0, duration: 0.15, ease: 'power2.out',
+      onComplete: () => {
+        if (openTl.time() > MOTION_END) openTl.time(MOTION_END, true);
+        openTl.timeScale(reduced ? 2.4 : 1.5).reverse();
+      },
     });
+    gsap.to(dust.object.material, { opacity: 0, duration: 0.4 });
   }
 
   /* ---------------------------------------------------------------- */
