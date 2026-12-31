@@ -281,7 +281,7 @@ function start(renderer) {
 
     card.visible = true;
     const tl = gsap.timeline({
-      onComplete: () => { state = 'open'; },
+      onComplete: () => { state = 'open'; showClose(true); },
       onReverseComplete: () => { state = 'ready'; card.visible = false; startTease(); },
     });
     openTl = tl;
@@ -309,10 +309,19 @@ function start(renderer) {
     }
   }
 
-  // 4) Close — tap outside the card: it settles back into the box, room comes back.
+  // Close button (index.html): fades in once the card is floating.
+  const closeBtn = $('close');
+  function showClose(on) {
+    if (on) { closeBtn.hidden = false; requestAnimationFrame(() => closeBtn.classList.add('show')); }
+    else { closeBtn.classList.remove('show'); setTimeout(() => { if (state !== 'open') closeBtn.hidden = true; }, 380); }
+  }
+  closeBtn.addEventListener('click', (e) => { e.stopPropagation(); closeBox(); });
+
+  // 4) Close — the close button: the card settles back into the box, room comes back.
   function closeBox() {
     if (state !== 'open' || !openTl) return;
     state = 'closing';
+    showClose(false);
     resetZoom();
     floating = false;
     gsap.to(card.position, { y: CARD.y, duration: 0.35, ease: 'power2.out' });
@@ -400,7 +409,7 @@ function start(renderer) {
       parallax.tx = ((e.clientX - r.left) / r.width) * 2 - 1;
       parallax.ty = ((e.clientY - r.top) / r.height) * 2 - 1;
       const over = (tappable() && (hit(e, gift.hitbox) || interactives.some((i) => hit(e, i.hitbox))))
-        || (state === 'open' && (!hit(e, invitation.mesh) || venueUnder(e)));
+        || (state === 'open' && !!venueUnder(e));
       canvas.style.cursor = over ? 'pointer' : '';
     }
     if (dragging && down) {
@@ -428,8 +437,7 @@ function start(renderer) {
     if (state === 'open') {
       const url = venueUnder(e);
       if (url) { window.open(url, '_blank', 'noopener'); return; } // tap the venue → open the map
-      if (!wasDragging && !zoomed() && !hit(e, invitation.mesh)) closeBox(); // while zoomed, taps don't close
-      return;
+      return; // closing is done with the close button
     }
     if (!tappable()) return;
     if (hit(e, gift.hitbox)) { openBox(); return; }

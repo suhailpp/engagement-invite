@@ -29,6 +29,13 @@
   <div id="stage">
     <div id="loader"></div>
 
+    <!-- close button, shown while the invitation is open -->
+    <button id="close" type="button" aria-label="Close invitation" hidden>
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+        <path d="M6 6 L18 18 M18 6 L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none" />
+      </svg>
+    </button>
+
     <!-- shown only if the 3D scene can't run: the invitation itself, never a blank page -->
     <section id="fallback" hidden>
       <img class="fb-art" src="art/invitation-front-hd.webp" alt="Suhail & Sumaiya are getting engaged, InshaAllah — 17.01.27 at CMA Mahal Banquet Hall, Fraser Town, Bengaluru" />
