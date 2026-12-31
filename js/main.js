@@ -267,8 +267,10 @@ function start(renderer) {
   }
 
   // 3) Open — lid swings back, card pops out, spins to face you, room blurs, card floats.
+  let openedDuringIntro = false, camTween = null;
   function openBox() {
     if (state !== 'ready' && state !== 'intro') return;
+    openedDuringIntro = state === 'intro'; // the camera was still mid-intro when the box was tapped
     state = 'opening';
     resetZoom();
     uploadHD();
@@ -289,7 +291,7 @@ function start(renderer) {
       .to(gift.root.scale, { x: 1.04, y: 0.93, z: 1.04, duration: 0.14, ease: 'power2.out' })
       .to(gift.root.scale, { x: 1, y: 1, z: 1, duration: 0.7, ease: 'elastic.out(1, 0.45)' })
       .to(gift.lid, { value: 1, duration: gift.open.duration, ease: gift.open.ease }, 0.18)
-      .to(cam, { ...POSE.card, duration: 2.6, ease: 'power2.inOut' }, 0.15)
+      .add(camTween = gsap.to(cam, { ...POSE.card, duration: 2.6, ease: 'power2.inOut' }), 0.15)
       .call(() => { if (!tl.reversed()) burst.fire(clock.getElapsedTime()); }, null, 0.42)
       // One continuous rise at full size: the card lifts flat out of the box (fast at first,
       // so it's clear of the rim quickly), then turns upright and spins to face you while
@@ -332,7 +334,14 @@ function start(renderer) {
       x: CARD.rx, y: CARD.ry, z: 0, duration: 0.15, ease: 'power2.out',
       onComplete: () => {
         if (openTl.time() > MOTION_END) openTl.time(MOTION_END, true);
-        openTl.timeScale(reduced ? 2.4 : 1.5).reverse();
+        const speed = reduced ? 2.4 : 1.5;
+        if (openedDuringIntro) {
+          // opened mid-intro: don't rewind to that half-way camera — settle on the full room view
+          camTween.kill();
+          gsap.to(cam, { ...POSE.room, duration: 2.6 / speed, delay: 0.1, ease: 'power2.inOut' });
+          openedDuringIntro = false;
+        }
+        openTl.timeScale(speed).reverse();
       },
     });
     gsap.to(dust.object.material, { opacity: 0, duration: 0.4 });
